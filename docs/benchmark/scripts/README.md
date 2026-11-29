@@ -204,6 +204,29 @@ Do not run the loop unattended without inserting the fixture reset and pre-run v
 
 Preserve `raw.json`, `summary.json`, the manifest, sanitized resource signals, and checksums under each run directory. Then run independent PostgreSQL reconciliation for created orders, duplicate orders, stock delta, consumed carts, Seller portions, totals/snapshots, audit rows, and replay snapshots.
 
+For the generated B0 fixture, `reconcile-b0.sql` checks the persisted order, stock, cart, Seller-portion, amount, and audit counts. Run it only after k6 exits, passing the exact run ID, and save its output beside that run's summary:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 \
+  -U marketplace_dev -d marketplace_benchmark_b0 -v run_id="$RUN_ID" \
+  < docs/benchmark/scripts/reconcile-b0.sql \
+  > "$RESULTS_DIR/reconciliation.txt"
+```
+
+The SQL guards the database name. The k6 response assertions remain the replay-snapshot check; retain their result alongside the SQL output. Do not reconcile during active iterations because an in-flight cart may still have lines.
+
+## B1 server-time diagnostic
+
+After a valid B0 trigger, reuse the same disposable database reset, guarded fixture, workload rate, mix, warm-up, and measurement duration. The dev profile exposes only `/actuator/metrics` on `127.0.0.1:${BENCHMARK_METRICS_PORT:-8081}`; an active ADMIN JWT is required. Production has no enabled Actuator endpoints. Seed the synthetic diagnostic actor after the B0 fixture commits:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 \
+  -U marketplace_dev -d marketplace_benchmark_b0 \
+  < docs/benchmark/scripts/seed-b1-admin.sql
+```
+
+Before each B1 k6 repeat, create its `RESULTS_DIR` and manifest. Start `b1-metrics.mjs` with `B1_METRICS_FILE="$RESULTS_DIR/metrics.ndjson"`, `B1_DURATION_SECONDS=750` and `B1_INTERVAL_SECONDS=15`; it refreshes the synthetic Admin JWT in memory and writes only timestamps and numeric measurements. Use the B0 k6 command with `BENCHMARK_PHASE=B1` and a distinct `RUN_ID`, then run the guarded reconciliation SQL and keep checksums. The one extra Admin row is the only B1 fixture difference. Do not put the token, credentials, metric tags, or raw HTTP bodies in shared evidence.
+
 The k6 assertions cover response-level invariants only. A run cannot be valid or PASS until PostgreSQL reconciliation succeeds. A timed-out request may still have committed, so reconcile by command/idempotency identity rather than HTTP success count alone.
 
 Fill one row per operation, variant, run, and stage in `../B0-baseline.md`. Do not average percentiles across routes or repeats. Use `NOT_RUN` for unexecuted work, `BLOCKED` for invalid setup, `INCONCLUSIVE` for inadequate samples, and `FAIL` for a valid measured failure.

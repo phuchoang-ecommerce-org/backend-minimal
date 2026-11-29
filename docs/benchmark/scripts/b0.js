@@ -16,6 +16,8 @@ const MEASUREMENT_DURATION = __ENV.MEASUREMENT_DURATION || '10m';
 const CALIBRATION_DURATION = __ENV.CALIBRATION_DURATION || '2m';
 const CHECKOUT_PERCENT = boundedInteger('CHECKOUT_PERCENT', __ENV.CHECKOUT_PERCENT || '20', 1, 99);
 const RUN_ID = __ENV.RUN_ID || 'b0-unidentified';
+const PHASE = __ENV.BENCHMARK_PHASE || 'B0';
+if (PHASE !== 'B0' && PHASE !== 'B1') throw new Error('BENCHMARK_PHASE must be B0 or B1');
 const RESULTS_DIR = __ENV.RESULTS_DIR || '.';
 
 const fixture = JSON.parse(open(FIXTURE_FILE));
@@ -228,7 +230,7 @@ function requestParams(scenario, operation, variant, token, jsonBody, idempotenc
 }
 
 function tags(scenario, operation, variant, stage) {
-  return { phase: 'B0', benchmark_scenario: scenario, operation, variant, stage, run_id: RUN_ID };
+  return { phase: PHASE, benchmark_scenario: scenario, operation, variant, stage, run_id: RUN_ID };
 }
 
 function assertResponse(response, expectedStatus, name) {
@@ -241,7 +243,7 @@ function assertResponse(response, expectedStatus, name) {
 function assertInvariant(name, condition) {
   const ok = Boolean(condition);
   check(null, { [name]: () => ok });
-  if (!ok) invariantFailures.add(1, { phase: 'B0', run_id: RUN_ID });
+  if (!ok) invariantFailures.add(1, { phase: PHASE, run_id: RUN_ID });
 }
 
 function recordOutcome(response, expected) {
@@ -251,7 +253,7 @@ function recordOutcome(response, expected) {
 }
 
 function runTags() {
-  return { phase: 'B0', stage: currentStage(), run_id: RUN_ID };
+  return { phase: PHASE, stage: currentStage(), run_id: RUN_ID };
 }
 
 function assertNoDuplicateIds(items, name) {

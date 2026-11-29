@@ -10,12 +10,30 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import com.phucle.ecommerce.identity.adapter.out.security.TrustedJwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.core.annotation.Order;
 
 @Configuration
 @EnableMethodSecurity
 class SecurityConfiguration {
 
     @Bean
+    @Order(1)
+    SecurityFilterChain benchmarkMetricsSecurityFilterChain(
+            HttpSecurity http, TrustedJwtAuthenticationConverter jwtConverter) throws Exception {
+        return http
+                .securityMatcher("/actuator/metrics", "/actuator/metrics/**")
+                .csrf(csrf -> csrf.disable())
+                .httpBasic(basic -> basic.disable())
+                .formLogin(form -> form.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)))
+                .authorizeHttpRequests(requests -> requests.anyRequest().hasRole("ADMIN"))
+                .build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain foundationSecurityFilterChain(
             HttpSecurity http, ProblemResponseWriter problemWriter, TrustedJwtAuthenticationConverter jwtConverter) throws Exception {
         AuthenticationEntryPoint unauthorized = unauthorizedEntryPoint(problemWriter);

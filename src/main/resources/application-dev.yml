@@ -11,3 +11,11 @@ marketplace:
     enabled: ${DEV_FIXTURES_ENABLED:false}
   quick-login:
     enabled: false
+
+management:
+  endpoint:
+    metrics:
+      enabled: true
+  server:
+    port: ${BENCHMARK_METRICS_PORT:8081}
+    address: 127.0.0.1

@@ -44,3 +44,10 @@ marketplace:
     access-token-ttl-seconds: ${JWT_ACCESS_TOKEN_TTL_SECONDS:900}
     private-key: ${JWT_PRIVATE_KEY:}
     public-key: ${JWT_PUBLIC_KEY:}
+
+management:
+  endpoints:
+    enabled-by-default: false
+    web:
+      exposure:
+        include: metrics
