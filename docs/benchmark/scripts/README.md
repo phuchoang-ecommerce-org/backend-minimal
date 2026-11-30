@@ -249,3 +249,30 @@ Fill one row per operation, variant, run, and stage in `../B0-baseline.md`. Do n
 | `REQUEST_TIMEOUT` | `5s` | Per-request timeout |
 | `RUN_ID` | `b0-unidentified` | Evidence identity and metric tag |
 | `RESULTS_DIR` | `.` | Existing directory for `summary.json` |
+
+## B2 expected-load runner
+
+Generate the fixed B0 fixture, then derive the B2 worker metadata with
+`node docs/benchmark/scripts/b2-fixture.mjs`. The source fixture and seed SQL
+remain guarded for the named disposable database. For the scaled SQL comparison,
+regenerate the source fixture with `--historical-orders 100000` and keep all
+other generator inputs unchanged. Recreate only `marketplace_benchmark_b0`
+before each independent comparison; never seed over an existing fixture.
+
+After the PostgreSQL correctness gate and B2 smoke pass, run each plateau with
+`node docs/benchmark/scripts/b2-run.mjs <run-id> <R|2R> <rate> <measurement-seconds>`.
+Use frozen R = 5, 900 measurement seconds, and a fresh UTC run ID for each
+stage. The runner adds a 120-second excluded warm-up, holds 30 preallocated and
+30 maximum VUs, samples resource and rolling failure signals, and writes a
+stop event if a documented laboratory limit persists. Supply `B2_APP_PID`
+for the actual benchmark Java process. Confirm R health and PostgreSQL
+reconciliation before starting 2R. Observe five minutes of recovery after
+2R and save its resource and database checks separately.
+
+`b2-load.js` measures the fixed 70/20/10 discovery/cart-read/checkout-lifecycle
+iteration mix. It renews each worker's JWT outside business operation trends;
+authentication requests must be reported separately from business requests.
+The application has no configured process memory limit, so its RSS is sampled
+but cannot support a 90%-of-limit stop claim. Preserve `raw.json`, `summary.json`,
+`runner.json`, `resource.ndjson`, the manifest, reconciliation, and checksums
+under the ignored run directory. Missing probes or invalid fixtures block a run.
